@@ -73,6 +73,15 @@ bloque = "Bloque"
 nombre = "marcapersonalfp2627"
 repo = "marcapersonalfp2627"
 referencia = true
+# La tabla de evidencias solo está en el ePortfolio: su sub-issue no va a marcapersonalfp. En 6.1,
+# tampoco el principal (la base de datos eportfolio y la tabla de tareas): en marcapersonalfp, la
+# conexión es el ejercicio 1 del apartado. En 6.3, tampoco el principal (las matrículas, solo del
+# ePortfolio): allí la relación muchos a muchos es la de los participantes de un proyecto. En 6.4,
+# tampoco el principal (matricularse): allí el bloqueo es el de participar en un proyecto.
+omitir_issues = ["RA5_5_recursos.md#1", "RA5_6_validacion.md#1", "RA5_7_usuarios.md#1",
+                 "RA6_1_tablas.md#0", "RA6_1_tablas.md#1", "RA6_2_datos.md#1",
+                 "RA6_3_vinculos.md#0", "RA6_3_vinculos.md#1",
+                 "RA6_4_cambios.md#0", "RA6_4_cambios.md#1"]
 
 [[destinos]]
 nombre = "26_27_Grupo 1"
@@ -178,6 +187,7 @@ horas = 30
 [[bloques]]
 numero = 6
 titulo = "Acceso a almacenes de datos"
+# 24 h en el PLAN, planificadas sobre 20: cuatro apartados de 4 h (2 de clase y 2 de issue).
 horas = 16
 
   [[bloques.apartados]]
@@ -192,21 +202,18 @@ horas = 16
   titulo = "Modelos Eloquent, seeders y consultas"
   horas = 4
   issue = "RA6_2_datos.md"
-  planteamiento = 2026-12-07   # fecha real
 
   [[bloques.apartados]]
   numero = "6.3"
   titulo = "Relaciones"
   horas = 4
   issue = "RA6_3_vinculos.md"
-  planteamiento = 2026-12-10   # fecha real
 
   [[bloques.apartados]]
   numero = "6.4"
-  titulo = "RA6_4_cambios.md"
+  titulo = "Altas, cambios y bajas; transacciones y bloqueos"
   horas = 4
-  planteamiento = 2026-12-14   # fecha real
-
+  issue = "RA6_4_cambios.md"
 
 [[bloques]]
 numero = 7
