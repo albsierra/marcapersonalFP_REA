@@ -171,6 +171,7 @@ Es una estimación, no una calificación automática: revisa `eventos_atribuidos
 | `--tareas-prs tareas_prs.csv` | La tarea de los _pull requests_ que no se asignan bien solos: columnas `pull_request_url` (o `repo` y `numero`) y `tarea` (`5.7`, `5.4.1`, `RA5_7`, `7` o `Bloque 7`). Tiene prioridad sobre todo lo demás |
 | `--sin-api` | No pregunta a _GitHub_ la rama de los _pull requests_ sin código en el título |
 | `--penalizacion-retraso 0.10` | La parte de la nota de una tarea que se resta si todo lo del alumno llega tarde (0 para no penalizar) |
+| `--tareas 6.1-6.3` | Evalúa solo esas tareas: `6.1,6.2,6.3`, un intervalo (`6.1-6.3`), un bloque entero (`6`) o códigos (`RA6_1`). Las acciones asignadas a otras tareas no cuentan ni aparecen en los resultados. Una tarea elegida se evalúa aunque siga en curso, y una sin actividad se omite con un aviso. Sirve, por ejemplo, para no volver a calificar una tarea ya evaluada ni una que no dio tiempo a hacer |
 | `--incluir-en-curso` | Evalúa también las tareas cuya fecha límite aún no ha llegado |
 | `--exclude` | Las cuentas que no se cuentan, como la del profesorado (separadas por comas o repitiendo la opción) |
 | `--commits` | Cuenta también los _commits_ de cada _pull request_, consultando la API de _GitHub_ con el _token_ de `gh auth token` o de `--token` |

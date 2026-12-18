@@ -42,7 +42,7 @@ Uso
         --estudiantes alumnos.csv \\
         --planificacion ../planificacion/planificacion.toml \\
         --tests notas_detalle.csv --exclude profe1,profe2 \\
-        --from 2026-11-02 --to 2026-12-18 --escalar
+        --tareas 6.1-6.3 --escalar
 
 Opciones (entre paréntesis, el valor por defecto):
 
@@ -75,6 +75,10 @@ Opciones (entre paréntesis, el valor por defecto):
     --peso-tests PESO        peso de los tests en la nota de cada tarea, de 0 a 1 (0.6)
     --penalizacion-retraso P parte de la nota de una tarea que se resta si todo lo del estudiante
                              llega después de la fecha límite; si llega una parte, en proporción (0.10)
+    --tareas TAREAS          evalúa solo esas tareas: "6.1,6.2,6.3", "6.1-6.3", "6" (todo el bloque),
+                             "5.4.1" o "RA6_1" (todas). Las acciones de otras tareas no cuentan ni
+                             aparecen en los resultados, y una tarea elegida se evalúa aunque siga
+                             en curso
     --incluir-en-curso       evalúa también las tareas cuya fecha límite no ha pasado en la fecha de
                              corte (--to, o hoy)
     --escalar [clase|grupo]  añade las notas escaladas: cada nota se multiplica para que la más alta
@@ -374,6 +378,31 @@ def tarea_manual(valor: str, tareas: list[Tarea]) -> Tarea | None:
         if valor.lower() in (t.numero.lower(), t.etiqueta.lower(), t.numero.split()[-1].lower()):
             return t
     return tarea_por_texto(valor if valor.upper().startswith('RA') else f'RA{valor.replace(".", "_")}', tareas)
+
+
+def elegir_tareas(valores: list[str], tareas: list[Tarea]) -> list[Tarea]:
+    """Las tareas de --tareas: "6.1,6.2,6.3", "6.1-6.3", "6" (todo el bloque), "RA6_1"..."""
+    elegidas: set[int] = set()
+    for valor in (v.strip() for grupo in valores for v in re.split(r'[,\s]+', grupo) if v.strip()):
+        if '-' in valor and not valor.upper().startswith('RA'):
+            desde, hasta = (tarea_manual(v, tareas) for v in valor.split('-', 1))
+            if not desde or not hasta:
+                sys.exit(f'Error: --tareas: no entiendo el intervalo "{valor}".')
+            elegidas.update(range(min(desde.orden, hasta.orden), max(desde.orden, hasta.orden) + 1))
+            continue
+        del_bloque = [t for t in tareas if t.numero.split('.')[0] == valor or t.numero == f'Bloque {valor}']
+        tarea = tarea_manual(valor, tareas)
+        codigo = valor.upper().removeprefix('RA').replace('.', '_')
+        if tarea and not valor.isdigit() and codigo not in tarea.codigos and valor != tarea.numero:
+            tarea = None              # "9.9" no es el Bloque 9 aunque su código empiece por 9
+        if valor.isdigit() and del_bloque:
+            elegidas.update(t.orden for t in del_bloque)
+        elif tarea:
+            elegidas.add(tarea.orden)
+        else:
+            sys.exit(f'Error: --tareas: "{valor}" no es ninguna tarea de la planificación. '
+                     f'Tareas: {", ".join(t.numero for t in tareas)}')
+    return [t for t in tareas if t.orden in elegidas]
 
 
 def tarea_por_fecha(dia: date, tareas: list[Tarea]) -> Tarea | None:
@@ -958,6 +987,9 @@ def main() -> None:
                    help='no pregunta a GitHub (gh) la rama de los PR sin código RAx_y en el título')
     p.add_argument('--penalizacion-retraso', type=float, default=0.10,
                    help='parte de la nota de una tarea que se resta si todo llega tarde (0.10 = 10 %%)')
+    p.add_argument('--tareas', action='append', default=[], metavar='TAREAS',
+                   help='evalúa solo esas tareas: "6.1,6.2,6.3", "6.1-6.3" o "6" (todo el bloque); '
+                        'se puede repetir')
     p.add_argument('--incluir-en-curso', action='store_true',
                    help='evalúa también las tareas cuya fecha límite es posterior a la de corte (--to u hoy)')
     p.add_argument('--commits', action='store_true',
@@ -1023,6 +1055,16 @@ def main() -> None:
                 and (not a.hasta or c.momento.date() <= a.hasta)]
     if not creditos:
         sys.exit('No queda ningún evento de los repositorios de grupo en ese periodo.')
+    # Tareas elegidas: solo cuentan las acciones asignadas a ellas.
+    elegidas = elegir_tareas(a.tareas, tareas) if a.tareas else []
+    if elegidas:
+        ordenes = {t.orden for t in elegidas}
+        creditos = [c for c in creditos if c.tarea and c.tarea.orden in ordenes]
+        if not creditos:
+            sys.exit('No hay ninguna acción de ' + ', '.join(t.numero for t in elegidas) + ' en ese periodo.')
+        sin_nada = [t.numero for t in elegidas if not any(c.tarea.orden == t.orden for c in creditos)]
+        if sin_nada:
+            avisos.append(f'No hay actividad de {", ".join(sin_nada)}: no se evalúa.')
     ajenos = Counter(c.login for c in creditos if c.login.lower() not in estudiantes)
     if any(l.startswith('id:') for l in ajenos):
         avisos.append('Algunas cuentas aparecen solo por su id (el log no trae el campo "actor"): '
@@ -1036,7 +1078,11 @@ def main() -> None:
     corte = a.hasta or datetime.now(ZONA).date()
     filas, filas_tarea, tareas_usadas, en_curso = calcular(
         creditos, estudiantes, tareas, puntos, notas_tests, prs, a.peso_tests,
-        a.penalizacion_retraso, corte, a.incluir_en_curso)
+        a.penalizacion_retraso, corte, a.incluir_en_curso or bool(elegidas))
+    abiertas = [t for t in tareas_usadas if elegidas and t.limite > corte]
+    if abiertas:
+        avisos.append('Se evalúan, porque se han elegido, tareas que siguen en curso el '
+                      f'{corte:%d/%m/%Y}: ' + ', '.join(f'{t.numero} (hasta el {t.limite:%d/%m})' for t in abiertas) + '.')
     if en_curso:
         avisos.append('No se evalúan las tareas que siguen en curso el ' + f'{corte:%d/%m/%Y}: '
                       + ', '.join(f'{t.numero} (hasta el {t.limite:%d/%m})' for t in en_curso)
